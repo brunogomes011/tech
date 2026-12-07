@@ -88,11 +88,18 @@ jobs:
                   print(f"Ignorando rascunho: {filepath}")
                   continue
 
-              title_match = re.search(r'^title:\s*["\']?(.*?)["\']?\s*$', content, re.M)
-              slug_match = re.search(r'^slug:\s*["\']?(.*?)["\']?\s*$', content, re.M)
+              base_name = os.path.splitext(os.path.basename(filepath))[0]
+              base_without_date = re.sub(r"^\d{4}-\d{2}-\d{2}-", "", base_name)
 
-              slug = slug_match.group(1) if slug_match else os.path.splitext(os.path.basename(filepath))[0]
-              title = title_match.group(1) if title_match else slug
+              title_match = re.search(r'^\s*title:\s*["\']?(.*?)["\']?\s*$', content, re.M)
+              slug_match = re.search(r'^\s*slug:\s*["\']?(.*?)["\']?\s*$', content, re.M)
+
+              raw_title = title_match.group(1).strip() if title_match and title_match.group(1).strip() else base_without_date
+              title = re.sub(r"^\d{4}-\d{2}-\d{2}-", "", raw_title)
+
+              raw_slug = slug_match.group(1).strip() if slug_match and slug_match.group(1).strip() else base_without_date
+              slug = re.sub(r"^\d{4}-\d{2}-\d{2}-", "", raw_slug)
+
               post_url = f"{site_url}/{slug}.html"
 
               prefix = f"Novo post no blog: {title}\n\n"
