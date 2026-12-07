@@ -20,6 +20,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout 🛎
@@ -31,7 +34,7 @@ jobs:
         run: cargo install marmite
 
       - name: Build site 🏗️
-        run: marmite . site --debug
+        run: marmite . site -vv
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
