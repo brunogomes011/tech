@@ -37,7 +37,7 @@ jobs:
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
           path: 'site'
 
@@ -55,6 +55,7 @@ jobs:
           python3 - << 'EOF'
           import os, subprocess, json, urllib.request, datetime, re
 
+          # Busca apenas arquivos .md ADICIONADOS no último commit
           diff = subprocess.check_output(
               ["git", "diff", "--diff-filter=A", "--name-only", "HEAD~1", "HEAD", "--", "*.md"]
           ).decode().splitlines()
@@ -66,6 +67,7 @@ jobs:
 
           site_url = os.environ["SITE_URL"].rstrip("/")
 
+          # Autentica na API do Bluesky (AT Protocol)
           session_req = urllib.request.Request(
               "https://bsky.social/xrpc/com.atproto.server.createSession",
               data=json.dumps({
@@ -81,44 +83,15 @@ jobs:
               with open(filepath, "r", encoding="utf-8") as f:
                   content = f.read()
 
+              # Ignora arquivos marcados como rascunho no Marmite
               if re.search(r"^stream:\s*draft\b", content, re.M):
                   print(f"Ignorando rascunho: {filepath}")
                   continue
 
+              # Extrai título e slug do frontmatter YAML
               title_match = re.search(r'^title:\s*["\']?(.*?)["\']?\s*$', content, re.M)
               slug_match = re.search(r'^slug:\s*["\']?(.*?)["\']?\s*$', content, re.M)
 
               slug = slug_match.group(1) if slug_match else os.path.splitext(os.path.basename(filepath))[0]
               title = title_match.group(1) if title_match else slug
-              post_url = f"{site_url}/{slug}.html"
-
-              prefix = f"Novo post no blog: {title}\n\n"
-              full_text = f"{prefix}{post_url}"
-              byte_start = len(prefix.encode("utf-8"))
-              byte_end = len(full_text.encode("utf-8"))
-
-              record = {
-                  "repo": session["did"],
-                  "collection": "app.bsky.feed.post",
-                  "record": {
-                      "$type": "app.bsky.feed.post",
-                      "text": full_text,
-                      "createdAt": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
-                      "facets": [{
-                          "index": {"byteStart": byte_start, "byteEnd": byte_end},
-                          "features": [{"$type": "app.bsky.richtext.facet#link", "uri": post_url}]
-                      }]
-                  }
-              }
-
-              post_req = urllib.request.Request(
-                  "https://bsky.social/xrpc/com.atproto.repo.createRecord",
-                  data=json.dumps(record).encode(),
-                  headers={
-                      "Content-Type": "application/json",
-                      "Authorization": f"Bearer {session['accessJwt']}"
-                  }
-              )
-              urllib.request.urlopen(post_req)
-              print(f"Publicado no Bluesky: {title} -> {post_url}")
-          EOF
+              post_url = f"{site_url}/{slug
