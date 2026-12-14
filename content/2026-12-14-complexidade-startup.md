@@ -1,6 +1,6 @@
 ---
-title: Complexidade produtiva, startups e acesso: como dar lugar a quem não senta na mesa?
-description: Uma reflexão sobre produtividade, concentração de capital e como democratizar o acesso à tecnologia e ao ecossistema de startups.
+title: "Complexidade produtiva, startups e acesso: como dar lugar a quem não senta na mesa?"
+description: "Uma reflexão sobre produtividade, concentração de capital e como democratizar o acesso à tecnologia e ao ecossistema de startups."
 tags: startup, innovation, open-startup, brasil, economy
 ---
 
