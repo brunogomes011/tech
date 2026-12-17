@@ -1,0 +1,58 @@
+name: Notify Telegram on New Post
+
+on:
+  push:
+    branches:
+      - main # change to master if needed
+    paths:
+      - 'content/**/*.md'
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect new posts and send to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SITE_URL: "https://brunogomes011.github.io/tech"
+        run: |
+          # List only newly added Markdown files in this push (ignores edits)
+          NEW_POSTS=$(git diff --name-only --diff-filter=A HEAD~1 HEAD | grep '^content/.*\.md$' || true)
+
+          if [ -z "$NEW_POSTS" ]; then
+            echo "No new posts in this push."
+            exit 0
+          fi
+
+          for FILE in $NEW_POSTS; do
+            FILENAME=$(basename "$FILE" .md)
+
+            # Extract title from YAML frontmatter (title: "...") or first # heading
+            TITLE=$(grep -m1 '^title:' "$FILE" | sed -E 's/^title:[[:space:]]*["'\'']?(.*)["'\'']?$/\1/' | sed 's/["'\'']$//' || true)
+            if [ -z "$TITLE" ]; then
+              TITLE=$(grep -m1 '^# ' "$FILE" | sed 's/^# //' || true)
+            fi
+            if [ -z "$TITLE" ]; then
+              TITLE="$FILENAME"
+            fi
+
+            # Strip leading YYYY-MM-DD- date prefix if present in the filename
+            SLUG=$(echo "$FILENAME" | sed -E 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}-//')
+            POST_URL="${SITE_URL}/${SLUG}.html"
+
+            MESSAGE="📝 <b>Novo post no blog:</b>%0A${TITLE}%0A%0A🔗 <a href=\"${POST_URL}\">Ler artigo completo</a>"
+
+            curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              -d chat_id="${TELEGRAM_CHAT_ID}" \
+              -d text="${MESSAGE}" \
+              -d parse_mode="HTML" \
+              -d disable_web_page_preview=false
+
+            echo "Sent to Telegram: $TITLE -> $POST_URL"
+          done
