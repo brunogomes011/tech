@@ -1,19 +1,22 @@
 name: Notify Telegram on New Post
 
 on:
-  push:
-    branches:
-      - main # change to master if needed
-    paths:
-      - 'content/**/*.md'
+  workflow_run:
+    workflows:
+      - "GH Pages Deploy"
+    types:
+      - completed
 
 jobs:
   notify:
     runs-on: ubuntu-latest
+    # Only runs after GH Pages Deploy finishes successfully
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 2
 
       - name: Detect new posts and send to Telegram
@@ -21,12 +24,13 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SITE_URL: "https://brunogomes011.github.io/tech"
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          # List only newly added Markdown files in this push (ignores edits)
-          NEW_POSTS=$(git diff --name-only --diff-filter=A HEAD~1 HEAD | grep '^content/.*\.md$' || true)
+          # List only newly added Markdown files in the commit that triggered the deploy
+          NEW_POSTS=$(git diff --name-only --diff-filter=A "${TARGET_SHA}~1" "${TARGET_SHA}" | grep '^content/.*\.md$' || true)
 
           if [ -z "$NEW_POSTS" ]; then
-            echo "No new posts in this push."
+            echo "No new posts in this commit."
             exit 0
           fi
 
@@ -36,9 +40,10 @@ jobs:
           token = os.environ["TELEGRAM_BOT_TOKEN"]
           chat_id = os.environ["TELEGRAM_CHAT_ID"]
           site_url = os.environ["SITE_URL"].rstrip("/")
+          target_sha = os.environ["TARGET_SHA"]
 
           out = subprocess.check_output(
-              ["git", "diff", "--name-only", "--diff-filter=A", "HEAD~1", "HEAD"]
+              ["git", "diff", "--name-only", "--diff-filter=A", f"{target_sha}~1", target_sha]
           ).decode().splitlines()
           files = [f for f in out if f.startswith("content/") and f.endswith(".md")]
 
@@ -56,7 +61,6 @@ jobs:
               title = None
               slug = None
 
-              # Parse YAML frontmatter if present
               fm_match = re.match(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
               if fm_match:
                   fm = fm_match.group(1)
@@ -67,7 +71,6 @@ jobs:
                   if s_m:
                       slug = s_m.group(1).strip()
 
-              # Fallback to first # heading if no title in frontmatter
               if not title:
                   h_m = re.search(r"^#\s+(.*)", content, re.MULTILINE)
                   if h_m:
